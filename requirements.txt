@@ -1,0 +1,4 @@
+azure-functions>=1.26,<2
+garmin-connect-personal-api-python==1.1.0
+# Zeitzonen-Daten für Windows; unter Linux in Azure ohnehin vorhanden
+tzdata

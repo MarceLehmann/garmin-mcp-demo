@@ -1,0 +1,14 @@
+{
+  "version": "2.0",
+  "extensionBundle": {
+    "id": "Microsoft.Azure.Functions.ExtensionBundle",
+    "version": "[4.*, 5.0.0)"
+  },
+  "extensions": {
+    "mcp": {
+      "instructions": "Garmin-Daten lesen: letzte Nacht, Aktivität heute, Trend über sieben Tage.",
+      "serverName": "garmin-mcp-demo",
+      "serverVersion": "1.0.0"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+local.settings.json
+.venv/
+__pycache__/
+.python_packages/
+.env
+__azurite_db*
+__blobstorage__/
+__queuestorage__/
+garmin-mcp.zip
+.azurite/
