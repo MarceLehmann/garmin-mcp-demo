@@ -8,3 +8,4 @@ garmin-mcp.zip
 __azurite_db*
 __blobstorage__
 __queuestorage__
+*.ps1

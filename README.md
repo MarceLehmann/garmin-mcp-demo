@@ -15,7 +15,7 @@ Mit der Einstellung `DEMO=1` liefert die Function App erfundene Beispieldaten. O
 
 ## Voraussetzungen
 - Python 3.12
-- ein Azure-Abo und die Azure CLI
+- ein Azure-Abo, die Azure CLI und PowerShell 7 (läuft auch auf macOS und Linux)
 - ein Copilot-Studio-Agent
 - für echte Daten: ein persönlicher API-Schlüssel der Garmin Connect Personal API
 - nur für den lokalen Start des MCP-Servers: Azure Functions Core Tools ab Version 4.0.7030 und Azurite
@@ -43,7 +43,31 @@ func start
 ```
 Der Endpunkt ist dann `http://localhost:7071/runtime/webhooks/mcp`.
 
-### 2. In Azure bereitstellen
+### 2. In Azure bereitstellen (ein Skript)
+Voraussetzung: PowerShell 7 und die Azure CLI, angemeldet mit `az login`.
+
+```powershell
+./bereitstellen.ps1
+```
+
+Das Skript legt in einem Lauf an: Ressourcengruppe, Speicherkonto und Function App (Flex Consumption, Python 3.12, Beispieldaten mit `DEMO=1`). Es veröffentlicht den Code, wartet auf den MCP-Server und ruft zur Kontrolle die Werkzeugliste ab. Am Ende zeigt es die Server-URL und legt den Systemschlüssel `mcp_extension` in die Zwischenablage.
+
+Nützliche Parameter:
+- `-Name garmin-mcp-meinname`: Name der Function App, weltweit eindeutig (Standard: zufällige Endung)
+- `-Region westeurope`: andere Region mit Flex Consumption (Standard `switzerlandnorth`)
+- `-Abo "<Name oder ID>"`: bestimmtes Azure-Abo statt des aktuellen
+- `-Echtdaten`: echte Garmin-Daten statt Beispieldaten, siehe Schritt 4
+- `-SchluesselAnzeigen`: Systemschlüssel in der Konsole ausgeben statt in die Zwischenablage
+
+Alles wieder entfernen:
+```powershell
+./entfernen.ps1 -Ressourcengruppe rg-<name-der-app>
+```
+Das Skript löscht nur Ressourcengruppen, die `bereitstellen.ps1` angelegt hat (Tag `zweck=garmin-mcp`).
+
+<details>
+<summary>Von Hand statt mit dem Skript</summary>
+
 1. Eine Function App anlegen: Plan Flex Consumption, Laufzeit Python 3.12.
 2. Unter den Umgebungsvariablen `DEMO` auf `1` setzen.
 3. Den Code als ZIP mit Remote-Build veröffentlichen:
@@ -52,6 +76,7 @@ Der Endpunkt ist dann `http://localhost:7071/runtime/webhooks/mcp`.
    az functionapp deployment source config-zip -g <ressourcengruppe> -n <name-der-app> --src garmin-mcp.zip --build-remote true
    ```
 4. Unter App-Schlüssel den Systemschlüssel `mcp_extension` kopieren.
+</details>
 
 Der Endpunkt ist `https://<name-der-app>.azurewebsites.net/runtime/webhooks/mcp`.
 
@@ -63,10 +88,12 @@ Der Endpunkt ist `https://<name-der-app>.azurewebsites.net/runtime/webhooks/mcp`
 5. Im Testchat fragen: «Wie habe ich letzte Nacht geschlafen?»
 
 ### 4. Echte Daten statt Beispieldaten
-1. Der Function App eine systemseitig zugewiesene verwaltete Identität geben.
-2. Den Garmin-Schlüssel als Geheimnis in einem Key Vault ablegen und der Identität die Rolle «Key Vault Secrets User» geben.
-3. Die Einstellung `GARMIN_API_KEY` als Verweis setzen: `@Microsoft.KeyVault(SecretUri=https://<vault>.vault.azure.net/secrets/<name>/)`.
-4. `DEMO` entfernen. Optional `ZEITZONE` setzen, Standard ist `Europe/Zurich`.
+```powershell
+./bereitstellen.ps1 -Echtdaten
+```
+Zusätzlich zum Standard legt das Skript einen Key Vault an, gibt der Function App eine systemseitig zugewiesene Identität mit der Rolle «Key Vault Secrets User» und dir die Rolle «Key Vault Secrets Officer» auf diesen Key Vault. Den persönlichen Garmin-API-Schlüssel fragt es verdeckt ab und speichert ihn nur im Key Vault. Die Function App liest ihn über den Verweis in `GARMIN_API_KEY`. Dafür brauchst du im Abo das Recht, Rollen zuzuweisen (zum Beispiel Besitzer).
+
+Von Hand: Identität zuweisen, Geheimnis im Key Vault ablegen, Rolle «Key Vault Secrets User» vergeben, `GARMIN_API_KEY` auf `@Microsoft.KeyVault(SecretUri=https://<vault>.vault.azure.net/secrets/<name>/)` setzen und `DEMO` entfernen. Optional `ZEITZONE` setzen, Standard ist `Europe/Zurich`.
 
 ## Was bewusst fehlt
 - **Mehrere Personen:** Das Beispiel ist für eine Person gebaut, ein Garmin-Konto, ein Schlüssel. Wer den Systemschlüssel kennt, liest die Daten. Für mehrere Personen braucht jede Person einen eigenen Garmin-Schlüssel, eine Zuordnung von Entra-Konto zu Schlüssel und eine Prüfung bei jedem Aufruf.
