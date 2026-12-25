@@ -70,7 +70,7 @@ if ($speicher.Length -gt 24) { $speicher = $speicher.Substring(0, 24) }
 # ---------- Ressourcen ----------
 Write-Schritt "Ressourcengruppe"
 # Bestehende fremde Gruppen nie übernehmen: entfernen.ps1 löscht später alles, was das Tag trägt
-if ((Invoke-Az group exists -n $Ressourcengruppe) -ne "false") {
+if ((Invoke-Az group exists -n $Ressourcengruppe -o tsv) -ne "false") {
     $tag = Invoke-Az group show -n $Ressourcengruppe --query "tags.zweck" -o tsv
     if ($tag -ne "garmin-mcp") {
         throw "Die Ressourcengruppe $Ressourcengruppe gibt es schon und sie stammt nicht von diesem Skript. Bitte einen anderen Namen wählen."
@@ -118,8 +118,8 @@ if ($Echtdaten) {
             break
         }
         catch {
-            Write-Host "  Key Vault noch nicht bereit, neuer Versuch in 15 s ($versuch/12)"
-            Start-Sleep 15
+            Write-Host "  Key Vault noch nicht bereit (HTTP $([int]$_.Exception.Response.StatusCode)), Versuch $versuch/12"
+            if ($versuch -lt 12) { Start-Sleep 15 }
         }
     }
     if (-not $ok) { throw "Geheimnis konnte nicht gespeichert werden. Rollen im Key Vault prüfen." }
@@ -178,8 +178,11 @@ if ($SchluesselAnzeigen) {
     Write-Host "Systemschlüssel mcp_extension: $schluessel"
 }
 if ($SchluesselKopieren) {
-    $schluessel | Set-Clipboard
-    Write-Host "Systemschlüssel mcp_extension liegt in der Zwischenablage. Nach dem Einfügen etwas anderes kopieren."
+    try {
+        $schluessel | Set-Clipboard -ErrorAction Stop
+        Write-Host "Systemschlüssel mcp_extension liegt in der Zwischenablage. Nach dem Einfügen etwas anderes kopieren."
+    }
+    catch { Write-Warning "Zwischenablage nicht verfügbar. Schlüssel im Azure-Portal unter App-Schlüssel (mcp_extension) kopieren." }
 }
 if (-not $SchluesselAnzeigen -and -not $SchluesselKopieren) {
     Write-Host "Systemschlüssel: im Azure-Portal in der Function App unter App-Schlüssel (mcp_extension)."
