@@ -64,7 +64,7 @@ Alles wieder entfernen:
 ```powershell
 ./entfernen.ps1 -Ressourcengruppe rg-<name-der-app>
 ```
-Das Skript zeigt Abo und Inhalt und fragt zur Bestätigung nach dem Namen der Gruppe. Es löscht nur Gruppen, die `bereitstellen.ps1` angelegt hat. Liegt eine fremde Ressource darin, bricht es ab und löscht nichts. Hast du beim Anlegen `-Abo` angegeben, gib es hier auch an.
+Das Skript zeigt Abo und Inhalt und fragt zur Bestätigung nach dem Namen der Gruppe. Es löscht nur Gruppen, die `bereitstellen.ps1` angelegt hat. Liegt eine fremde Ressource darin, bricht es ab und löscht nichts. Es löscht die gezeigten Ressourcen einzeln und die Gruppe erst, wenn sie leer ist. Hast du beim Anlegen `-Abo` angegeben, gib es hier auch an.
 
 <details>
 <summary>Von Hand statt mit dem Skript</summary>

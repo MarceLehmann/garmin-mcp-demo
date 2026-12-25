@@ -76,7 +76,7 @@ if ((Invoke-Az group exists -n $Ressourcengruppe -o tsv) -eq "false") {
 }
 else {
     # Eine bestehende Gruppe nur nach einem abgebrochenen Lauf weiterverwenden, nie eine fremde:
-    # entfernen.ps1 löscht später die ganze Gruppe
+    # entfernen.ps1 löscht später alles darin, was als eigen gilt
     $gruppe = (Invoke-Az group show -n $Ressourcengruppe -o json) -join "`n" | ConvertFrom-Json
     if ($gruppe.tags.zweck -ne "garmin-mcp" -or $gruppe.tags.app -ne $Name) {
         throw "Die Ressourcengruppe $Ressourcengruppe gibt es schon und sie gehört nicht zu $Name. Bitte einen anderen Namen wählen."
@@ -167,21 +167,29 @@ if (-not $schluessel) { throw "Systemschlüssel mcp_extension noch nicht vorhand
 Write-Schritt "Test: Werkzeuge abrufen"
 $kopf = @{ "x-functions-key" = $schluessel; "Accept" = "application/json, text/event-stream" }
 $init = @{ jsonrpc = "2.0"; id = 1; method = "initialize"; params = @{ protocolVersion = "2025-06-18"; capabilities = @{}; clientInfo = @{ name = "bereitstellen"; version = "1.0" } } } | ConvertTo-Json -Depth 5
-$antwort = Invoke-WebRequest -Uri $url -Method Post -Headers $kopf -ContentType "application/json" -Body $init -SkipHttpErrorCheck
-$sitzung = $antwort.Headers["Mcp-Session-Id"] | Select-Object -First 1
-if ($sitzung) { $kopf["Mcp-Session-Id"] = $sitzung }
 $liste = @{ jsonrpc = "2.0"; id = 2; method = "tools/list" } | ConvertTo-Json
-$antwort = Invoke-WebRequest -Uri $url -Method Post -Headers $kopf -ContentType "application/json" -Body $liste -SkipHttpErrorCheck
-$werkzeuge = [regex]::Matches($antwort.Content, '"name"\s*:\s*"([a-z_0-9]+)"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique
-if ($antwort.StatusCode -eq 200 -and $werkzeuge) {
-    Write-Host "  Werkzeuge: $($werkzeuge -join ', ')" -ForegroundColor Green
+$testOk = $false
+$grund = ""
+foreach ($versuch in 1..5) {
+    try {
+        $kopf.Remove("Mcp-Session-Id")
+        $antwort = Invoke-WebRequest -Uri $url -Method Post -Headers $kopf -ContentType "application/json" -Body $init -SkipHttpErrorCheck -TimeoutSec 60
+        $sitzung = $antwort.Headers["Mcp-Session-Id"] | Select-Object -First 1
+        if ($sitzung) { $kopf["Mcp-Session-Id"] = $sitzung }
+        $antwort = Invoke-WebRequest -Uri $url -Method Post -Headers $kopf -ContentType "application/json" -Body $liste -SkipHttpErrorCheck -TimeoutSec 60
+        $werkzeuge = [regex]::Matches($antwort.Content, '"name"\s*:\s*"([a-z_0-9]+)"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique
+        $testOk = $antwort.StatusCode -eq 200 -and $antwort.Content -match '"tools"\s*:\s*\[' -and $antwort.Content -notmatch '"error"\s*:\s*\{' -and [bool]$werkzeuge
+        $grund = "HTTP $($antwort.StatusCode)"
+    }
+    catch { $grund = "keine Antwort" }
+    if ($testOk) { break }
+    if ($versuch -lt 5) { Start-Sleep 10 }
 }
-else {
-    Write-Warning "Werkzeugliste nicht erhalten (HTTP $($antwort.StatusCode)). Kurz warten und in Copilot Studio erneut versuchen."
-}
+if ($testOk) { Write-Host "  Werkzeuge: $($werkzeuge -join ', ')" -ForegroundColor Green }
 
 # ---------- Ergebnis ----------
-Write-Host "`nFertig." -ForegroundColor Green
+if ($testOk) { Write-Host "`nFertig." -ForegroundColor Green }
+else { Write-Warning "Angelegt und veröffentlicht, aber der Test ist fehlgeschlagen: keine Werkzeugliste ($grund). In ein paar Minuten in Copilot Studio versuchen oder das Protokoll der Function App im Portal ansehen." }
 Write-Host "Server-URL für Copilot Studio: $url"
 Write-Host "Authentifizierung: API-Schlüssel, Typ Header, Name x-functions-key"
 if ($SchluesselAnzeigen) {
@@ -198,3 +206,5 @@ if (-not $SchluesselAnzeigen -and -not $SchluesselKopieren) {
     Write-Host "Systemschlüssel: im Azure-Portal in der Function App unter App-Schlüssel (mcp_extension)."
 }
 Write-Host "Alles wieder entfernen: ./entfernen.ps1 -Ressourcengruppe $Ressourcengruppe -Abo `"$($konto.abo)`""
+# Fehlercode für Automatisierungen, wenn der Test fehlgeschlagen ist
+if (-not $testOk) { exit 1 }

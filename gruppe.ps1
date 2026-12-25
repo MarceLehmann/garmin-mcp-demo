@@ -26,6 +26,6 @@ function Get-Gruppeninhalt {
         if (-not $eigen -and $r.type -eq "Microsoft.Web/serverFarms") {
             $eigen = if ($planId) { $r.id -eq $planId } else { $r.sku.name -eq "FC1" -and $r.name -match $planMuster }
         }
-        [pscustomobject]@{ Name = $r.name; Typ = $r.type; Eigen = [bool]$eigen }
+        [pscustomobject]@{ Id = $r.id; Name = $r.name; Typ = $r.type; Eigen = [bool]$eigen }
     }
 }
