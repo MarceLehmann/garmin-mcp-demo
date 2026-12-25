@@ -67,6 +67,13 @@ if ($speicher.Length -gt 24) { $speicher = $speicher.Substring(0, 24) }
 
 # ---------- Ressourcen ----------
 Write-Schritt "Ressourcengruppe"
+# Bestehende fremde Gruppen nie übernehmen: entfernen.ps1 löscht später alles, was das Tag trägt
+if ((Invoke-Az group exists -n $Ressourcengruppe) -ne "false") {
+    $tag = Invoke-Az group show -n $Ressourcengruppe --query "tags.zweck" -o tsv
+    if ($tag -ne "garmin-mcp") {
+        throw "Die Ressourcengruppe $Ressourcengruppe gibt es schon und sie stammt nicht von diesem Skript. Bitte einen anderen Namen wählen."
+    }
+}
 Invoke-Az group create -n $Ressourcengruppe -l $Region --tags zweck=garmin-mcp -o none
 
 Write-Schritt "Speicherkonto $speicher"
@@ -174,4 +181,4 @@ elseif (Get-Command Set-Clipboard -ErrorAction SilentlyContinue) {
 else {
     Write-Host "Systemschlüssel anzeigen: erneut mit -SchluesselAnzeigen oder im Portal unter App-Schlüssel."
 }
-Write-Host "Alles wieder entfernen: ./entfernen.ps1 -Ressourcengruppe $Ressourcengruppe"
+Write-Host "Alles wieder entfernen: ./entfernen.ps1 -Ressourcengruppe $Ressourcengruppe -Abo `"$($konto.abo)`""

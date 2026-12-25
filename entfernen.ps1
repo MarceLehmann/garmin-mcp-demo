@@ -22,6 +22,7 @@ if ($LASTEXITCODE -ne 0) { throw "Ressourcengruppe $Ressourcengruppe nicht gefun
 if ($tag -ne "garmin-mcp") { throw "$Ressourcengruppe stammt nicht von bereitstellen.ps1 (Tag zweck=garmin-mcp fehlt). Abbruch." }
 
 & az resource list -g $Ressourcengruppe --query "[].{Name:name, Typ:type}" -o table @aboArgs --only-show-errors
+if ($LASTEXITCODE -ne 0) { throw "Ressourcen konnten nicht aufgelistet werden. Es wurde nichts gelöscht." }
 $tresore = & az keyvault list -g $Ressourcengruppe --query "[].name" -o tsv @aboArgs --only-show-errors
 if (-not $Ja) {
     $antwort = Read-Host "Diese Ressourcen endgültig löschen? (ja/nein)"
