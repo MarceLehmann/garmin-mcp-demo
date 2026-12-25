@@ -108,7 +108,9 @@ if ($Echtdaten) {
     # Function App darf das Geheimnis lesen, die angemeldete Person darf es setzen
     Invoke-Az role assignment create --assignee-object-id $appPrincipal --assignee-principal-type ServicePrincipal `
         --role "Key Vault Secrets User" --scope $vaultId -o none
-    $ich = Invoke-Az ad signed-in-user show --query id -o tsv
+    # az ad kennt --subscription nicht, deshalb ohne Invoke-Az
+    $ich = & az ad signed-in-user show --query id -o tsv --only-show-errors
+    if ($LASTEXITCODE -ne 0 -or -not $ich) { throw "Die angemeldete Person konnte nicht gelesen werden." }
     Invoke-Az role assignment create --assignee-object-id $ich --assignee-principal-type User `
         --role "Key Vault Secrets Officer" --scope $vaultId -o none
 

@@ -13,9 +13,10 @@ function Get-Gruppeninhalt {
     $eigeneApp = @($ressourcen | Where-Object {
             $_.type -eq "Microsoft.Web/sites" -and $_.tags.zweck -eq "garmin-mcp" -and $_.tags.app -eq $App })
     $planId = ""
+    if ($eigeneApp.Count -gt 1) { throw "In $Gruppe gibt es mehrere Function Apps mit dem Tag app=$App. Es wurde nichts geändert." }
     if ($eigeneApp.Count -eq 1) {
         $planId = & az functionapp show --ids $eigeneApp[0].id --query "properties.serverFarmId || appServicePlanId || serverFarmId" -o tsv --only-show-errors
-        if ($LASTEXITCODE -ne 0) { throw "Der Plan der Function App konnte nicht gelesen werden. Es wurde nichts geändert." }
+        if ($LASTEXITCODE -ne 0 -or -not $planId) { throw "Der Plan der Function App konnte nicht gelesen werden. Es wurde nichts geändert." }
     }
     # Bricht das Anlegen nach dem Plan ab, gibt es noch keine Function App. Dann zählt der Name, den die Azure CLI vergibt.
     $planMuster = "^ASP-$([regex]::Escape(($Gruppe -replace '[^a-zA-Z0-9]', '')))-[0-9a-f]{4}$"
