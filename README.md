@@ -64,7 +64,7 @@ Alles wieder entfernen:
 ```powershell
 ./entfernen.ps1 -Ressourcengruppe rg-<name-der-app>
 ```
-Das Skript löscht nur Ressourcengruppen, die `bereitstellen.ps1` angelegt hat (Tag `zweck=garmin-mcp`).
+Das Skript zeigt Abo und Inhalt und fragt zur Bestätigung nach dem Namen der Gruppe. Es löscht nur Gruppen, die `bereitstellen.ps1` angelegt hat. Liegt eine fremde Ressource darin, bricht es ab und löscht nichts. Hast du beim Anlegen `-Abo` angegeben, gib es hier auch an.
 
 <details>
 <summary>Von Hand statt mit dem Skript</summary>
@@ -92,7 +92,7 @@ Der Endpunkt ist `https://<name-der-app>.azurewebsites.net/runtime/webhooks/mcp`
 ```powershell
 ./bereitstellen.ps1 -Echtdaten
 ```
-Zusätzlich zum Standard legt das Skript einen Key Vault an, gibt der Function App eine systemseitig zugewiesene Identität mit der Rolle «Key Vault Secrets User» und dir die Rolle «Key Vault Secrets Officer» auf diesen Key Vault. Den persönlichen Garmin-API-Schlüssel fragt es verdeckt ab und speichert ihn nur im Key Vault. Die Function App liest ihn über den Verweis in `GARMIN_API_KEY`. Dafür brauchst du im Abo das Recht, Rollen zuzuweisen (zum Beispiel Besitzer).
+Zusätzlich zum Standard legt das Skript einen Key Vault an, gibt der Function App eine systemseitig zugewiesene Identität mit der Rolle «Key Vault Secrets User» und dir die Rolle «Key Vault Secrets Officer» auf diesen Key Vault. **-Echtdaten ist nicht in Azure getestet.** Den persönlichen Garmin-API-Schlüssel fragt es verdeckt ab und speichert ihn nur im Key Vault. Die Function App liest ihn über den Verweis in `GARMIN_API_KEY`. Dafür brauchst du im Abo das Recht, Rollen zuzuweisen (zum Beispiel Besitzer).
 
 Von Hand: Identität zuweisen, Geheimnis im Key Vault ablegen, Rolle «Key Vault Secrets User» vergeben, `GARMIN_API_KEY` auf `@Microsoft.KeyVault(SecretUri=https://<vault>.vault.azure.net/secrets/<name>/)` setzen und `DEMO` entfernen. Optional `ZEITZONE` setzen, Standard ist `Europe/Zurich`.
 

@@ -41,6 +41,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "gruppe.ps1")
 if (-not $Ressourcengruppe) { $Ressourcengruppe = "rg-$Name" }
 $aboArgs = if ($Abo) { @("--subscription", $Abo) } else { @() }
 
@@ -69,23 +70,30 @@ if ($speicher.Length -gt 24) { $speicher = $speicher.Substring(0, 24) }
 
 # ---------- Ressourcen ----------
 Write-Schritt "Ressourcengruppe"
-# Bestehende fremde Gruppen nie übernehmen: entfernen.ps1 löscht später alles, was das Tag trägt
-if ((Invoke-Az group exists -n $Ressourcengruppe -o tsv) -ne "false") {
-    $tag = Invoke-Az group show -n $Ressourcengruppe --query "tags.zweck" -o tsv
-    if ($tag -ne "garmin-mcp") {
-        throw "Die Ressourcengruppe $Ressourcengruppe gibt es schon und sie stammt nicht von diesem Skript. Bitte einen anderen Namen wählen."
-    }
+$tags = "zweck=garmin-mcp", "app=$Name"
+if ((Invoke-Az group exists -n $Ressourcengruppe -o tsv) -eq "false") {
+    Invoke-Az group create -n $Ressourcengruppe -l $Region --tags @tags -o none
 }
-Invoke-Az group create -n $Ressourcengruppe -l $Region --tags zweck=garmin-mcp -o none
+else {
+    # Eine bestehende Gruppe nur nach einem abgebrochenen Lauf weiterverwenden, nie eine fremde:
+    # entfernen.ps1 löscht später die ganze Gruppe
+    $gruppe = (Invoke-Az group show -n $Ressourcengruppe -o json) -join "`n" | ConvertFrom-Json
+    if ($gruppe.tags.zweck -ne "garmin-mcp" -or $gruppe.tags.app -ne $Name) {
+        throw "Die Ressourcengruppe $Ressourcengruppe gibt es schon und sie gehört nicht zu $Name. Bitte einen anderen Namen wählen."
+    }
+    $fremd = @(Get-Gruppeninhalt -Gruppe $Ressourcengruppe -App $Name -AboArgs $aboArgs | Where-Object { -not $_.Eigen })
+    if ($fremd) { throw "In $Ressourcengruppe liegen fremde Ressourcen: $($fremd.Name -join ', '). Bitte einen anderen Namen wählen." }
+    Write-Host "  Gruppe aus einem früheren Lauf wird weiterverwendet."
+}
 
 Write-Schritt "Speicherkonto $speicher"
 Invoke-Az storage account create -n $speicher -g $Ressourcengruppe -l $Region --sku Standard_LRS `
-    --allow-blob-public-access false --min-tls-version TLS1_2 -o none
+    --allow-blob-public-access false --min-tls-version TLS1_2 --tags @tags -o none
 
 Write-Schritt "Function App (Flex Consumption, Python 3.12)"
 Invoke-Az functionapp create -g $Ressourcengruppe -n $Name --storage-account $speicher `
     --flexconsumption-location $Region --runtime python --runtime-version 3.12 `
-    --disable-app-insights true --https-only true -o none
+    --disable-app-insights true --https-only true --tags @tags -o none
 
 $einstellungen = @("ZEITZONE=$Zeitzone")
 
@@ -95,7 +103,7 @@ if ($Echtdaten) {
     $vault = ("kv-" + ($Name -replace '[^a-zA-Z0-9-]', ''))
     if ($vault.Length -gt 24) { $vault = $vault.Substring(0, 24).TrimEnd('-') }
     $vaultId = Invoke-Az keyvault create -n $vault -g $Ressourcengruppe -l $Region `
-        --enable-rbac-authorization true --query id -o tsv
+        --enable-rbac-authorization true --tags @tags --query id -o tsv
 
     # Function App darf das Geheimnis lesen, die angemeldete Person darf es setzen
     Invoke-Az role assignment create --assignee-object-id $appPrincipal --assignee-principal-type ServicePrincipal `
