@@ -10,7 +10,8 @@
     persönlichen Garmin-API-Schlüssel verdeckt ab.
 
     Am Ende stehen die MCP-Adresse für Copilot Studio und der Systemschlüssel «mcp_extension» bereit.
-    Der Schlüssel kommt in die Zwischenablage (Windows) und wird nur mit -SchluesselAnzeigen ausgegeben.
+    Der Schlüssel steht im Portal unter App-Schlüssel. Nur auf Wunsch zeigt ihn das Skript an (-SchluesselAnzeigen)
+    oder legt ihn in die Zwischenablage (-SchluesselKopieren).
 
     Voraussetzung: Azure CLI, angemeldet mit «az login». Aufruf im Projektordner.
 
@@ -33,9 +34,10 @@ param(
     [string]$Abo = "",
     [string]$Zeitzone = "Europe/Zurich",
     [switch]$Echtdaten,
+    # Systemschlüssel in der Konsole ausgeben
     [switch]$SchluesselAnzeigen,
-    # Schlüssel weder anzeigen noch in die Zwischenablage legen (z. B. für automatische Läufe)
-    [switch]$OhneSchluesselausgabe
+    # Systemschlüssel in die Zwischenablage legen
+    [switch]$SchluesselKopieren
 )
 
 $ErrorActionPreference = "Stop"
@@ -103,20 +105,24 @@ if ($Echtdaten) {
         --role "Key Vault Secrets Officer" --scope $vaultId -o none
 
     $geheim = Read-Host -AsSecureString "Persönlicher Garmin-API-Schlüssel (Eingabe bleibt verdeckt)"
-    $tmp = New-TemporaryFile
-    try {
-        [System.IO.File]::WriteAllText($tmp, [System.Net.NetworkCredential]::new("", $geheim).Password)
-        # Rollen brauchen bis zu einigen Minuten, bis sie greifen
-        $ok = $false
-        foreach ($versuch in 1..12) {
-            & az keyvault secret set --vault-name $vault -n garmin-api-key --file $tmp @aboArgs --only-show-errors -o none 2>$null
-            if ($LASTEXITCODE -eq 0) { $ok = $true; break }
-            Write-Host "  Rolle greift noch nicht, neuer Versuch in 15 s ($versuch/12)"
+    # Direkt per HTTPS in den Key Vault: Der Schlüssel steht nie in einer Datei oder Befehlszeile
+    $zugang = ConvertTo-SecureString (Invoke-Az account get-access-token --resource https://vault.azure.net --query accessToken -o tsv) -AsPlainText -Force
+    # Rollen brauchen bis zu einigen Minuten, bis sie greifen
+    $ok = $false
+    foreach ($versuch in 1..12) {
+        try {
+            Invoke-RestMethod -Method Put -Uri "https://$vault.vault.azure.net/secrets/garmin-api-key?api-version=7.4" `
+                -Authentication Bearer -Token $zugang -ContentType "application/json; charset=utf-8" `
+                -Body (@{ value = [System.Net.NetworkCredential]::new("", $geheim).Password } | ConvertTo-Json) | Out-Null
+            $ok = $true
+            break
+        }
+        catch {
+            Write-Host "  Key Vault noch nicht bereit, neuer Versuch in 15 s ($versuch/12)"
             Start-Sleep 15
         }
-        if (-not $ok) { throw "Geheimnis konnte nicht gespeichert werden. Rollen im Key Vault prüfen." }
     }
-    finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
+    if (-not $ok) { throw "Geheimnis konnte nicht gespeichert werden. Rollen im Key Vault prüfen." }
 
     $einstellungen += "GARMIN_API_KEY=@Microsoft.KeyVault(SecretUri=https://$vault.vault.azure.net/secrets/garmin-api-key/)"
 }
@@ -168,17 +174,14 @@ else {
 Write-Host "`nFertig." -ForegroundColor Green
 Write-Host "Server-URL für Copilot Studio: $url"
 Write-Host "Authentifizierung: API-Schlüssel, Typ Header, Name x-functions-key"
-if ($OhneSchluesselausgabe) {
-    Write-Host "Systemschlüssel: im Portal unter App-Schlüssel (mcp_extension)."
-}
-elseif ($SchluesselAnzeigen) {
+if ($SchluesselAnzeigen) {
     Write-Host "Systemschlüssel mcp_extension: $schluessel"
 }
-elseif (Get-Command Set-Clipboard -ErrorAction SilentlyContinue) {
+if ($SchluesselKopieren) {
     $schluessel | Set-Clipboard
-    Write-Host "Systemschlüssel mcp_extension liegt in der Zwischenablage."
+    Write-Host "Systemschlüssel mcp_extension liegt in der Zwischenablage. Nach dem Einfügen etwas anderes kopieren."
 }
-else {
-    Write-Host "Systemschlüssel anzeigen: erneut mit -SchluesselAnzeigen oder im Portal unter App-Schlüssel."
+if (-not $SchluesselAnzeigen -and -not $SchluesselKopieren) {
+    Write-Host "Systemschlüssel: im Azure-Portal in der Function App unter App-Schlüssel (mcp_extension)."
 }
 Write-Host "Alles wieder entfernen: ./entfernen.ps1 -Ressourcengruppe $Ressourcengruppe -Abo `"$($konto.abo)`""

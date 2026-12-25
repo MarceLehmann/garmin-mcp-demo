@@ -50,14 +50,15 @@ Voraussetzung: PowerShell 7 und die Azure CLI, angemeldet mit `az login`.
 ./bereitstellen.ps1
 ```
 
-Das Skript legt in einem Lauf an: Ressourcengruppe, Speicherkonto und Function App (Flex Consumption, Python 3.12, Beispieldaten mit `DEMO=1`). Es veröffentlicht den Code, wartet auf den MCP-Server und ruft zur Kontrolle die Werkzeugliste ab. Am Ende zeigt es die Server-URL und legt den Systemschlüssel `mcp_extension` in die Zwischenablage.
+Das Skript legt in einem Lauf an: Ressourcengruppe, Speicherkonto und Function App (Flex Consumption, Python 3.12, Beispieldaten mit `DEMO=1`). Es veröffentlicht den Code, wartet auf den MCP-Server und ruft zur Kontrolle die Werkzeugliste ab. Am Ende zeigt es die Server-URL. Den Systemschlüssel `mcp_extension` findest du im Azure-Portal in der Function App unter App-Schlüssel.
 
 Nützliche Parameter:
 - `-Name garmin-mcp-meinname`: Name der Function App, weltweit eindeutig (Standard: zufällige Endung)
 - `-Region westeurope`: andere Region mit Flex Consumption (Standard `switzerlandnorth`)
 - `-Abo "<Name oder ID>"`: bestimmtes Azure-Abo statt des aktuellen
 - `-Echtdaten`: echte Garmin-Daten statt Beispieldaten, siehe Schritt 4
-- `-SchluesselAnzeigen`: Systemschlüssel in der Konsole ausgeben statt in die Zwischenablage
+- `-SchluesselAnzeigen`: Systemschlüssel in der Konsole ausgeben
+- `-SchluesselKopieren`: Systemschlüssel in die Zwischenablage legen
 
 Alles wieder entfernen:
 ```powershell
